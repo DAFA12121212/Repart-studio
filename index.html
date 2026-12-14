@@ -46,7 +46,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ac);outline-offs
 </head>
 <body>
 <header><div class="logo"><span>⚙</span>RePart <b>Studio</b></div>
-<nav><button id="t1" class="on">Nový dopyt</button><button id="t3">Môj účet</button><button id="t2" class="hide">Admin</button></nav></header>
+<nav><button id="t1" class="on">Nový dopyt</button><button id="t4">Moje objednávky</button><button id="t3">Môj účet</button><button id="t2" class="hide">Admin</button></nav></header>
 <main>
 <section id="v1">
  <div class="hero"><span class="bd">ŠTUDENTSKÝ STARTUP · OPRAVY</span><h1>Náhrady, ktoré vracajú <em>stroje do života</em></h1><p>Plastové náhradné diely na mieru podľa poškodeného originálu. Od jedného kusu, hotové do 24–48 hodín.</p></div>
@@ -79,8 +79,9 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ac);outline-offs
  <button class="p" id="pwSave">Zmeniť heslo</button> <span id="pwMsg" class="mu"></span>
  <hr style="border:0;border-top:1px solid var(--bd);margin:20px 0 4px">
  <button class="p" id="delMe" style="background:#a33">Odstrániť môj účet</button> <span id="delMsg" class="mu"></span></div>
- <h3>Moje objednávky</h3><div id="mine"></div></div>
+ </div>
 </section>
+<section id="v4" class="hide"><h2 style="margin:0 0 12px">Moje objednávky</h2><div id="mine"></div></section>
 <section id="v2" class="hide">
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="p" id="aT1" style="margin:0">Objednávky</button><button class="p" id="aT2" style="margin:0;background:var(--bd);color:var(--tx);box-shadow:none">Účty</button><button class="p" id="aT3" style="margin:0;background:var(--bd);color:var(--tx);box-shadow:none">História</button><button class="p" id="adRef" style="margin:0 0 0 auto;background:var(--bd);color:var(--tx);box-shadow:none">Obnoviť</button><button class="p" id="adOut" style="margin:0;background:var(--bd);color:var(--tx);box-shadow:none">Odhlásiť sa</button></div>
  <div id="aO"><select id="flt" style="margin-bottom:12px"><option value="act">Aktívne objednávky</option><option value="done">Dokončené objednávky</option><option value="all">Všetky objednávky</option><option value="wait">Čakajúce na prijatie</option><option value="ok">Prijaté</option><option value="del">Žiadosti o vymazanie</option></select><div id="list"></div></div>
@@ -115,8 +116,8 @@ let me=null,ordersCache=[],profCache=[],mode='login';const openChats=new Set(),u
 const isAdm=()=>!!me&&(me.role=='admin'||me.role=='owner'),isOwn=()=>!!me&&me.role=='owner';
 function clr(a){a.forEach(f=>{try{f()}catch(e){}});a.length=0}
 const btnStyle=(b,bg)=>{b.style.cssText='margin:0;'+(bg||'')};
-function tab(n){[1,2,3].forEach(i=>{$('v'+i).classList.toggle('hide',n!=i);$('t'+i).classList.toggle('on',n==i)});$('aboutBox').classList.toggle('hide',n==2||n==3);if(n==2&&isAdm())loadAdmin();if(n==3&&me)loadMine()}
-$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);
+function tab(n){[1,2,3,4].forEach(i=>{$('v'+i).classList.toggle('hide',n!=i);$('t'+i).classList.toggle('on',n==i)});$('aboutBox').classList.toggle('hide',n!=1);if(n==2&&isAdm())loadAdmin();if(n==4)loadMine()}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);$('t4').onclick=()=>tab(4);
 async function sUrl(p){if(urlC[p])return urlC[p];const {data}=await sb.storage.from('files').createSignedUrl(p,3000);if(data)urlC[p]=data.signedUrl;return urlC[p]}
 function fileEl(p,t,n,small){const a=el('a');a.target='_blank';a.rel='noopener';
  if((t||'').startsWith('image/')){const im=el('img','pv');im.alt=n||'';if(small)im.style.cssText='max-width:220px;max-height:200px;border-radius:8px;display:block;margin-top:6px';a.appendChild(im);sUrl(p).then(u=>{if(u){im.src=u;a.href=u}})}
@@ -182,7 +183,7 @@ function refresh(){
  $('meN').textContent=me.name||me.email;$('meE').textContent=me.email+(me.role!='customer'?' · '+(me.role=='owner'?'majiteľ':'administrátor'):'');
  $('pn').value=me.name||'';$('pp').value=me.phone||'';$('pe').value=me.email;
  if(!$('n').value)$('n').value=me.name||'';if(!$('e').value)$('e').value=me.email;if(!$('ph').value&&me.phone)$('ph').value=me.phone;
- if(!$('v3').classList.contains('hide'))loadMine()}
+ if(!$('v4').classList.contains('hide'))loadMine()}
 $('out').onclick=async()=>{await sb.auth.signOut();me=null;refresh();tab(1)};
 $('adOut').onclick=$('out').onclick;
 $('pSave').onclick=async()=>{const m=$('pMsg'),nm=$('pn').value.trim(),ph=$('pp').value.trim();
@@ -243,7 +244,7 @@ function chatBox(o,role,reg){
  return w}
 // ---------- moje objednávky ----------
 async function loadMine(){
- const L=$('mine');if(!me)return;
+ const L=$('mine');if(!me){clr(tmM);L.textContent='';L.appendChild(el('p','mu','Prihláste sa v časti Môj účet, aby ste videli svoje objednávky.'));return}
  const {data,error}=await sb.from('orders').select('*').or('user_id.eq.'+me.id+',email.eq.'+me.email).order('created_at',{ascending:false});
  clr(tmM);L.textContent='';if(error){L.textContent='Chyba načítania.';return}
  if(!data.length){L.appendChild(el('p','mu','Zatiaľ žiadne objednávky.'));return}
