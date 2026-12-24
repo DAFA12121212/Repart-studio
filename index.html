@@ -83,10 +83,11 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ac);outline-offs
 </section>
 <section id="v4" class="hide"><h2 style="margin:0 0 12px">Moje objednávky</h2><div id="mine"></div></section>
 <section id="v2" class="hide">
- <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="p" id="aT1" style="margin:0">Objednávky</button><button class="p" id="aT2" style="margin:0;background:var(--bd);color:var(--tx);box-shadow:none">Účty</button><button class="p" id="aT3" style="margin:0;background:var(--bd);color:var(--tx);box-shadow:none">História</button><button class="p" id="adRef" style="margin:0 0 0 auto;background:var(--bd);color:var(--tx);box-shadow:none">Obnoviť</button><button class="p" id="adOut" style="margin:0;background:var(--bd);color:var(--tx);box-shadow:none">Odhlásiť sa</button></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="p" id="aT1" style="margin:0">Objednávky</button><button class="p" id="aT2" style="margin:0;background:var(--bd);color:var(--tx);box-shadow:none">Účty</button><button class="p" id="aT3" style="margin:0;background:var(--bd);color:var(--tx);box-shadow:none">História</button><button class="p hide" id="aT4" style="margin:0;background:var(--bd);color:var(--tx);box-shadow:none">Platba</button><button class="p" id="adRef" style="margin:0 0 0 auto;background:var(--bd);color:var(--tx);box-shadow:none">Obnoviť</button><button class="p" id="adOut" style="margin:0;background:var(--bd);color:var(--tx);box-shadow:none">Odhlásiť sa</button></div>
  <div id="aO"><select id="flt" style="margin-bottom:12px"><option value="act">Aktívne objednávky</option><option value="done">Dokončené objednávky</option><option value="all">Všetky objednávky</option><option value="wait">Čakajúce na prijatie</option><option value="ok">Prijaté</option><option value="del">Žiadosti o vymazanie</option></select><div id="list"></div></div>
  <div id="aA" class="hide"><p class="mu" id="accN"></p><div id="accs"></div></div>
  <div id="aH" class="hide"><p class="mu">Posledné akcie administrátorov (najnovšie hore):</p><div id="hist"></div></div>
+ <div id="aP" class="hide"><div class="card"><h3 style="margin-top:0">Údaje na platbu (zobrazia sa zákazníkom)</h3><label>IBAN</label><input id="setIban" placeholder="SK00 0000 0000 0000 0000 0000"><label>Meno príjemcu</label><input id="setName"><button class="p" id="setSave">Uložiť</button> <span id="setMsg" class="mu"></span></div></div>
 </section>
 </main>
 <div id="aboutBox" style="max-width:760px;margin:0 auto;padding:0 20px"><div class="card about"><h2>O nás</h2>
@@ -104,6 +105,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ac);outline-offs
 <p style="margin-bottom:0">Opravujeme funkčné stroje namiesto ich vyhadzovania a jeden digitálny model môže pomôcť opraviť viac než jeden stroj.</p>
 </div></div>
 <footer style="max-width:760px;margin:0 auto;padding:10px 20px 30px"><div class="card"><b>Kontakt</b><div style="margin-top:6px">E-mail: <a href="mailto:DAFA12.7130@gmail.com" style="color:var(--ac)">DAFA12.7130@gmail.com</a></div><div>Tel.: <a href="tel:+421917744980" style="color:var(--ac)">0917 744 980</a></div></div></footer>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SB_URL='https://mycbqtfwowgoxnraghhq.supabase.co',SB_KEY='sb_publishable_YBeJjsw5woDV6x1okx5nzA_JMx3ho9T';
@@ -177,7 +179,7 @@ async function loadMe(){
 sb.auth.onAuthStateChange(()=>{setTimeout(loadMe,0)});loadMe();
 function refresh(){
  $('auth').classList.toggle('hide',!!me);$('me').classList.toggle('hide',!me);$('pwBox').classList.toggle('hide',!!me);
- $('t2').classList.toggle('hide',!isAdm());
+ $('t2').classList.toggle('hide',!isAdm());$('aT4').classList.toggle('hide',!isOwn());
  if(!isAdm()&&!$('v2').classList.contains('hide'))tab(1);
  if(!me){clr(tmM);clr(tmA);return}
  $('meN').textContent=me.name||me.email;$('meE').textContent=me.email+(me.role!='customer'?' · '+(me.role=='owner'?'majiteľ':'administrátor'):'');
@@ -242,10 +244,50 @@ function chatBox(o,role,reg){
   ti.onkeydown=e=>{if(e.key=='Enter')sbn.click()}}
  if(openChats.has(key))open();
  return w}
+
+// ---------- platby a doručenie ----------
+let settings={};
+const SHIP={osobny:'Osobný odber',packeta:'Packeta – výdajné miesto',adresa:'Doručenie na adresu'};
+async function loadSettings(){try{const {data}=await sb.from('settings').select('*');settings={};(data||[]).forEach(r=>settings[r.key]=r.value)}catch(e){}}
+async function renderPay(){await loadSettings();$('setIban').value=settings.iban||'';$('setName').value=settings.payee||''}
+$('setSave').onclick=async()=>{const m=$('setMsg'),ib=$('setIban').value.replace(/\s+/g,'').toUpperCase(),nm=$('setName').value.trim();
+ if(ib&&!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(ib)){m.textContent='IBAN nevyzerá správne.';return}
+ const {error}=await sb.from('settings').upsert([{key:'iban',value:ib},{key:'payee',value:nm}]);
+ m.textContent=error?'Chyba: '+error.message:'Uložené ✓';if(!error)logAct('Zmenil údaje na platbu','')};
+function qrImg(txt){try{const q=qrcode(0,'M');q.addData(txt);q.make();const im=el('img');im.src=q.createDataURL(4,2);im.alt='QR platba';im.style.cssText='width:180px;max-width:100%;background:#fff;border-radius:8px;display:block;margin-top:8px;image-rendering:pixelated';return im}catch(e){return null}}
+function payBlock(o){
+ if(!o.price||['zamietnuté','hotové'].includes(o.status))return null;
+ const w=el('div');w.style.cssText='margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)';
+ w.appendChild(el('b',null,'Doručenie a platba'));
+ const paid=o.pay_status=='zaplatené';
+ // doručenie
+ const sel=el('select');sel.style.marginTop='8px';Object.keys(SHIP).forEach(v=>{const p=el('option',null,SHIP[v]);p.value=v;if(v==o.ship_method)p.selected=true;sel.appendChild(p)});
+ const ta=el('textarea');ta.rows=2;ta.style.marginTop='8px';ta.value=o.ship_address||'';
+ const hint=()=>{ta.classList.toggle('hide',sel.value=='osobny');ta.placeholder=sel.value=='packeta'?'Názov alebo ID výdajného miesta Packeta (napr. Z-BOX Bratislava, Obchodná 10)':'Meno, ulica a číslo, PSČ, mesto'};sel.onchange=hint;hint();
+ const sv=el('button','p','Uložiť doručenie');sv.style.marginTop='8px';const sm=el('span','mu','');
+ sv.onclick=async()=>{sm.textContent='…';const {error}=await sb.rpc('set_shipping',{oid:o.id,method:sel.value,addr:ta.value});sm.textContent=error?'Chyba: '+error.message:'Uložené ✓'};
+ if(paid){w.appendChild(el('div','mu','Doručenie: '+(SHIP[o.ship_method]||'neurčené')+(o.ship_address?' – '+o.ship_address:'')))}
+ else{w.append(sel,ta,sv,document.createTextNode(' '),sm)}
+ // platba
+ const pay=el('div');pay.style.marginTop='14px';
+ const price=parseFloat(String(o.price).replace(',','.').replace(/[^\d.]/g,''));
+ if(paid){const t=el('div','ok','Zaplatené ✓ Ďakujeme.');pay.appendChild(t)}
+ else{
+  pay.appendChild(el('div',null,'Suma na úhradu: '+o.price+' €'));
+  if(settings.iban){
+   pay.appendChild(el('div','mu','IBAN: '+settings.iban.replace(/(.{4})/g,'$1 ').trim()));
+   if(settings.payee)pay.appendChild(el('div','mu','Príjemca: '+settings.payee));
+   pay.appendChild(el('div','mu','Variabilný symbol / správa: '+o.order_no));
+   if(!isNaN(price)){const q=qrImg(['BCD','002','1','SCT','',(settings.payee||'').slice(0,70),settings.iban,'EUR'+price.toFixed(2),'','','VS'+o.order_no+' RePart'].join('\n'));if(q){pay.appendChild(q);pay.appendChild(el('div','mu','QR kód zodpovedá štandardu EPC. Ak ho vaša banka neotvorí, prepíšte údaje ručne.'))}}
+  }else pay.appendChild(el('div','mu','Údaje na platbu vám pošleme čoskoro.'));
+  if(o.pay_status=='čaká na overenie')pay.appendChild(el('div','mu','Platbu overíme a potvrdíme.'));
+  else if(settings.iban){const pb=el('button','p','Zaplatil som');pb.style.marginTop='10px';pb.onclick=async()=>{pb.textContent='…';const {error}=await sb.rpc('claim_paid',{oid:o.id});if(error)pb.textContent='Chyba: '+error.message;else loadMine()};pay.appendChild(pb)}
+ }
+ w.appendChild(pay);return w}
 // ---------- moje objednávky ----------
 async function loadMine(){
  const L=$('mine');if(!me){clr(tmM);L.textContent='';L.appendChild(el('p','mu','Prihláste sa v časti Môj účet, aby ste videli svoje objednávky.'));return}
- const {data,error}=await sb.from('orders').select('*').or('user_id.eq.'+me.id+',email.eq.'+me.email).order('created_at',{ascending:false});
+ await loadSettings();const {data,error}=await sb.from('orders').select('*').or('user_id.eq.'+me.id+',email.eq.'+me.email).order('created_at',{ascending:false});
  clr(tmM);L.textContent='';if(error){L.textContent='Chyba načítania.';return}
  if(!data.length){L.appendChild(el('p','mu','Zatiaľ žiadne objednávky.'));return}
  const a=[...data].sort((x,y)=>((x.status=='hotové')-(y.status=='hotové'))||new Date(y.created_at)-new Date(x.created_at));let grp='';
@@ -254,13 +296,13 @@ async function loadMine(){
   h.append(el('b',null,new Date(o.created_at).toLocaleDateString('sk-SK')+' · '+o.qty+' ks'),el('span','tag',o.status));c.appendChild(h);
   if(o.descr)c.appendChild(el('p','mu',o.descr));
   c.appendChild(el('div',null,o.price?'Cena: '+o.price+' €':'Čaká na nacenenie'));
-  c.appendChild(chatBox(o,'customer',tmM));L.appendChild(c)})}
+  {const pbk=payBlock(o);if(pbk)c.appendChild(pbk)}c.appendChild(chatBox(o,'customer',tmM));L.appendChild(c)})}
 // ---------- admin ----------
-['aT1','aT2','aT3'].forEach((id,i)=>{$(id).onclick=()=>{[1,2,3].forEach(j=>{$('a'+['O','A','H'][j-1]).classList.toggle('hide',j!=i+1);const b=$('aT'+j);b.style.background=j==i+1?'var(--ac)':'var(--bd)';b.style.color=j==i+1?'#fff':'var(--tx)'})}});
+['aT1','aT2','aT3','aT4'].forEach((id,i)=>{$(id).onclick=()=>{[1,2,3,4].forEach(j=>{$('a'+['O','A','H','P'][j-1]).classList.toggle('hide',j!=i+1);const b=$('aT'+j);b.style.background=j==i+1?'var(--ac)':'var(--bd)';b.style.color=j==i+1?'#fff':'var(--tx)'})}});
 $('flt').onchange=()=>renderOrders();$('adRef').onclick=()=>loadAdmin();
 async function loadAdmin(){
  const [o,p,l]=await Promise.all([sb.from('orders').select('*').order('created_at',{ascending:false}),sb.from('profiles').select('*').order('created_at',{ascending:false}),sb.from('logs').select('*').order('created_at',{ascending:false}).limit(300)]);
- ordersCache=o.data||[];profCache=p.data||[];renderOrders();renderAccs();renderHist(l.data||[])}
+ ordersCache=o.data||[];profCache=p.data||[];renderOrders();renderAccs();renderHist(l.data||[]);renderPay()}
 async function updOrder(id,patch,btn,log,tgt){if(btn)btn.textContent='…';const {error}=await sb.from('orders').update(patch).eq('id',id);
  if(error){if(btn)btn.textContent='Chyba';return}if(log)await logAct(log,tgt);loadAdmin()}
 function renderOrders(){
@@ -272,6 +314,7 @@ function renderOrders(){
   c.appendChild(el('div','mu',o.email+(o.phone?' · '+o.phone:'')+' · '+o.qty+' ks · '+fmt(o.created_at)+(o.user_id?' · má účet':' · hosť')));
   if(o.descr)c.appendChild(el('p',null,o.descr));
   if(o.file_path)c.appendChild(fileEl(o.file_path,o.file_type,o.file_name,false));
+  if(o.price)c.appendChild(el('div','mu','Platba: '+o.pay_status+' · VS '+o.order_no+(o.ship_method?' · Doručenie: '+SHIP[o.ship_method]+(o.ship_address?' – '+o.ship_address:''):' · Doručenie zatiaľ nezadané')));
   const r=el('div','row'),pw=el('div'),sw=el('div');pw.appendChild(el('label',null,'Cena (€)'));const pi=el('input');pi.value=o.price||'';pw.appendChild(pi);
   sw.appendChild(el('label',null,'Stav'));const se=el('select');['nové','nacenené','prijaté','vo výrobe','hotové','zamietnuté'].forEach(v=>{const p=el('option',null,v);p.value=v;if(v==o.status)p.selected=true;se.appendChild(p)});sw.appendChild(se);r.append(pw,sw);c.appendChild(r);
   const bar=el('div');bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
@@ -279,7 +322,7 @@ function renderOrders(){
   const sv=mk('Uložiť');sv.onclick=()=>{const pr=pi.value.trim();const st=pr&&se.value=='nové'?'nacenené':se.value;updOrder(o.id,{price:pr||null,status:st},sv,'Upravil objednávku (cena '+(pr||'–')+' €, stav '+st+')',tgt)};
   const ac=mk('Prijať objednávku');ac.onclick=()=>updOrder(o.id,{price:pi.value.trim()||null,status:'prijaté'},ac,'Prijal objednávku',tgt);
   const rj=mk('Zamietnuť','#a33');rj.onclick=()=>updOrder(o.id,{price:pi.value.trim()||null,status:'zamietnuté'},rj,'Zamietol objednávku',tgt);
-  bar.appendChild(sv);if(o.status!='prijaté')bar.appendChild(ac);if(o.status!='zamietnuté')bar.appendChild(rj);
+  bar.appendChild(sv);if(o.price&&o.pay_status!='zaplatené'){const pc=mk('Potvrdiť platbu');pc.onclick=()=>updOrder(o.id,{pay_status:'zaplatené',paid_at:new Date().toISOString(),status:(o.status=='nové'||o.status=='nacenené')?'prijaté':o.status},pc,'Potvrdil platbu',tgt);bar.appendChild(pc)}if(o.status!='prijaté')bar.appendChild(ac);if(o.status!='zamietnuté')bar.appendChild(rj);
   if(o.del_req_by){const nt=el('p',null,'Žiadosť o vymazanie od: '+(o.del_req_name||'admin')+' – čaká na súhlas majiteľa.');nt.style.cssText='color:#c33;font-weight:600;margin:10px 0 0';c.appendChild(nt)}
   const rmOrder=async(log)=>{const {error}=await sb.from('orders').delete().eq('id',o.id);if(error)return false;if(o.file_path)sb.storage.from('files').remove([o.file_path]);await logAct(log,tgt);loadAdmin();return true};
   if(isOwn()){
