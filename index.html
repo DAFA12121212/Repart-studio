@@ -280,6 +280,7 @@ function payBlock(o){
    pay.appendChild(el('div','mu','Variabilný symbol / správa: '+o.order_no));
    if(!isNaN(price)){const q=qrImg(['BCD','002','1','SCT','',(settings.payee||'').slice(0,70),settings.iban,'EUR'+price.toFixed(2),'','','VS'+o.order_no+' RePart'].join('\n'));if(q){pay.appendChild(q);pay.appendChild(el('div','mu','QR kód zodpovedá štandardu EPC. Ak ho vaša banka neotvorí, prepíšte údaje ručne.'))}}
   }else pay.appendChild(el('div','mu','Údaje na platbu vám pošleme čoskoro.'));
+  if(o.pay_status=='neprijatá'){const nt=el('div',null,'Platba nebola prijatá. Skontrolujte prevod a po odoslaní kliknite znova na „Zaplatil som“.');nt.style.cssText='color:#c33;font-weight:600;margin-top:8px';pay.appendChild(nt)}
   if(o.pay_status=='čaká na overenie')pay.appendChild(el('div','mu','Platbu overíme a potvrdíme.'));
   else if(settings.iban){const pb=el('button','p','Zaplatil som');pb.style.marginTop='10px';pb.onclick=async()=>{pb.textContent='…';const {error}=await sb.rpc('claim_paid',{oid:o.id});if(error)pb.textContent='Chyba: '+error.message;else loadMine()};pay.appendChild(pb)}
  }
@@ -322,7 +323,7 @@ function renderOrders(){
   const sv=mk('Uložiť');sv.onclick=()=>{const pr=pi.value.trim();const st=pr&&se.value=='nové'?'nacenené':se.value;updOrder(o.id,{price:pr||null,status:st},sv,'Upravil objednávku (cena '+(pr||'–')+' €, stav '+st+')',tgt)};
   const ac=mk('Prijať objednávku');ac.onclick=()=>updOrder(o.id,{price:pi.value.trim()||null,status:'prijaté'},ac,'Prijal objednávku',tgt);
   const rj=mk('Zamietnuť','#a33');rj.onclick=()=>updOrder(o.id,{price:pi.value.trim()||null,status:'zamietnuté'},rj,'Zamietol objednávku',tgt);
-  bar.appendChild(sv);if(o.price&&o.pay_status!='zaplatené'){const pc=mk('Potvrdiť platbu');pc.onclick=()=>updOrder(o.id,{pay_status:'zaplatené',paid_at:new Date().toISOString(),status:(o.status=='nové'||o.status=='nacenené')?'prijaté':o.status},pc,'Potvrdil platbu',tgt);bar.appendChild(pc)}if(o.status!='prijaté')bar.appendChild(ac);if(o.status!='zamietnuté')bar.appendChild(rj);
+  bar.appendChild(sv);if(o.price&&o.pay_status!='zaplatené'){const pc=mk('Potvrdiť platbu');pc.onclick=()=>updOrder(o.id,{pay_status:'zaplatené',paid_at:new Date().toISOString(),status:(o.status=='nové'||o.status=='nacenené')?'prijaté':o.status},pc,'Potvrdil platbu',tgt);bar.appendChild(pc);if(o.pay_status!='neprijatá'){const pn=mk('Platba neprijatá','#a33');pn.onclick=()=>updOrder(o.id,{pay_status:'neprijatá',paid_at:null},pn,'Označil platbu ako neprijatú',tgt);bar.appendChild(pn)}}if(o.status!='prijaté')bar.appendChild(ac);if(o.status!='zamietnuté')bar.appendChild(rj);
   if(o.del_req_by){const nt=el('p',null,'Žiadosť o vymazanie od: '+(o.del_req_name||'admin')+' – čaká na súhlas majiteľa.');nt.style.cssText='color:#c33;font-weight:600;margin:10px 0 0';c.appendChild(nt)}
   const rmOrder=async(log)=>{const {error}=await sb.from('orders').delete().eq('id',o.id);if(error)return false;if(o.file_path)sb.storage.from('files').remove([o.file_path]);await logAct(log,tgt);loadAdmin();return true};
   if(isOwn()){
